@@ -1,43 +1,43 @@
-# Bullz
+# LibAuro
 
-Bullz is an independent, redistributable set of World of Warcraft addon libraries for every currently playable official client: Retail (Midnight), WoW: Forever, Classic Era, Burning Crusade Anniversary, Mists Classic and Wrath: Titan Reforged. Embed only the libraries you need, or install the package as a standalone addon.
+LibAuro is an independent, redistributable set of World of Warcraft addon libraries for every currently playable official client: Retail (Midnight), WoW: Forever, Classic Era, Burning Crusade Anniversary, Mists Classic and Wrath: Titan Reforged. Embed only the libraries you need, or install the package as a standalone addon.
 
 | Library | What it does | Needs |
 | --- | --- | --- |
-| [BullzThrottle-1.0](docs/BullzThrottle-1.0/README.md) | Queues and rate-limits addon messages; pauses during addon chat lockdown; shares bandwidth fairly with other addons | LibStub |
-| [BullzComm-1.0](docs/BullzComm-1.0/README.md) | Sends messages of any size between players, with authorization, delivery reports and version checks | BullzThrottle |
-| [BullzCodec-1.0](docs/BullzCodec-1.0/README.md) | Serializes and compresses Lua values, with strict limits for decoding data from other players | LibStub |
-| [BullzEvents-1.0](docs/BullzEvents-1.0/README.md) | Small, frequent group events (cooldowns, states, pings) with rate limits and validation | BullzThrottle, BullzComm, BullzCodec |
-| [BullzClient-1.0](docs/BullzClient-1.0/README.md) | Client detection, secret-value safety, aura iteration and addon chat lockdown checks | LibStub |
+| [AuroThrottle-1.0](docs/AuroThrottle-1.0/README.md) | Queues and rate-limits addon messages; pauses during addon chat lockdown; shares bandwidth fairly with other addons | LibStub |
+| [AuroComm-1.0](docs/AuroComm-1.0/README.md) | Sends messages of any size between players, with authorization, delivery reports and version checks | AuroThrottle |
+| [AuroCodec-1.0](docs/AuroCodec-1.0/README.md) | Serializes and compresses Lua values, with strict limits for decoding data from other players | LibStub |
+| [AuroEvents-1.0](docs/AuroEvents-1.0/README.md) | Small, frequent group events (cooldowns, states, pings) with rate limits and validation | AuroThrottle, AuroComm, AuroCodec |
+| [AuroClient-1.0](docs/AuroClient-1.0/README.md) | Client detection, secret-value safety, aura iteration and addon chat lockdown checks | LibStub |
 
 Full documentation is in [docs/](docs/README.md).
 
 ## Embedding
 
-Copy the `Bullz` folder into your addon, for example to `Libs/Bullz/`. Then load LibStub and the libraries you use from your TOC, in this order:
+Copy the `LibAuro` folder into your addon, for example to `Libs/LibAuro/`. Then load LibStub and the libraries you use from your TOC, in this order:
 
 ```text
-Libs\Bullz\LibStub\LibStub.lua
-Libs\Bullz\BullzThrottle-1.0\BullzThrottle-1.0.xml
-Libs\Bullz\BullzComm-1.0\BullzComm-1.0.xml
-Libs\Bullz\BullzCodec-1.0\BullzCodec-1.0.xml
-Libs\Bullz\BullzEvents-1.0\BullzEvents-1.0.xml
-Libs\Bullz\BullzClient-1.0\BullzClient-1.0.xml
+Libs\LibAuro\LibStub\LibStub.lua
+Libs\LibAuro\AuroThrottle-1.0\AuroThrottle-1.0.xml
+Libs\LibAuro\AuroComm-1.0\AuroComm-1.0.xml
+Libs\LibAuro\AuroCodec-1.0\AuroCodec-1.0.xml
+Libs\LibAuro\AuroEvents-1.0\AuroEvents-1.0.xml
+Libs\LibAuro\AuroClient-1.0\AuroClient-1.0.xml
 ```
 
 Leave out the lines you don't need, but always load a library after the ones it needs. If your addon already embeds LibStub, you can skip that line.
 
-With the BigWigs packager, add Bullz as an external in your `.pkgmeta`:
+With the BigWigs packager, add LibAuro as an external in your `.pkgmeta`:
 
 ```yaml
 externals:
-  Libs/Bullz:
-    url: https://github.com/kenny-gordon/WoW-LibBullz.git
+  Libs/LibAuro:
+    url: https://github.com/kenny-gordon/WoW-LibAuro.git
 ```
 
-Bullz's own `.pkgmeta` excludes `tests/` and `docs/`, so packaged copies contain only code.
+LibAuro's own `.pkgmeta` excludes `tests/` and `docs/`, so packaged copies contain only code.
 
-Players can also install Bullz as a standalone addon; `Bullz.toc` loads every library.
+Players can also install LibAuro as a standalone addon; `LibAuro.toc` loads every library.
 
 ## Supported clients
 
@@ -59,11 +59,11 @@ Titan Reforged's exact API set isn't confirmed, so every library relies on featu
 lua tests/run_all.lua
 ```
 
-Runs every library's offline test suite against mock clients. Run it from the `Bullz` folder. Each suite can also run alone with `lua tests/<Library>/run.lua`.
+Runs every library's offline test suite against mock clients. Run it from the `LibAuro` folder. Each suite can also run alone with `lua tests/<Library>/run.lua`.
 
 ## Versioning
 
-Each library has its own LibStub version, so LibStub always uses the newest copy of each library that any addon loaded. Within a major version (`-1.0`), newer copies stay compatible with older ones; a breaking change gets a new name such as `BullzComm-2.0`.
+Each library has its own LibStub version, so LibStub always uses the newest copy of each library that any addon loaded. Within a major version (`-1.0`), newer copies stay compatible with older ones; a breaking change gets a new name such as `AuroComm-2.0`.
 
 ## License
 

@@ -1,4 +1,4 @@
-package-as: Bullz
+package-as: LibAuro
 
 ignore:
   - tests

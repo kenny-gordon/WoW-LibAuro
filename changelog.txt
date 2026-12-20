@@ -1,5 +1,8 @@
-Bullz
+LibAuro
 
 Unreleased
 - First version of the framework, with five libraries:
-  BullzThrottle-1.0, BullzComm-1.0, BullzCodec-1.0, BullzEvents-1.0 and BullzClient-1.0.
+  AuroThrottle-1.0, AuroComm-1.0, AuroCodec-1.0, AuroEvents-1.0 and AuroClient-1.0.
+- Renamed from Bullz to LibAuro, matching the copy AuroUI embeds.
+- AuroComm-1.0 (MINOR 2): Register fails with E_UNAVAILABLE unless the client
+  confirms the prefix registration.
