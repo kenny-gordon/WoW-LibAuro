@@ -1,4 +1,7 @@
 0.2.0-dev (unreleased)
+- AuroComm-1.0 (MINOR 3): a GROUP route and distribution pick INSTANCE_CHAT,
+  RAID or PARTY when the message is sent; AuroComm:GroupChannel() reports it.
+  AuroEvents-1.0 (MINOR 2) accepts GROUP too.
 - The four messaging test suites share one mock client, tests/harness.lua,
   instead of four identical copies.
 - One testing page (docs/testing.md) replaces the five per-library pages, and

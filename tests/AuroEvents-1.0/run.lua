@@ -54,6 +54,25 @@ test("OFFICER and INSTANCE_CHAT event routes send and receive", function()
     end
 end)
 
+test("GROUP events go to the current group channel", function()
+    local world, alice, bob = pair()
+    local env = alice.client.env
+    local inRaid
+    env.IsInGroup = function() return inRaid ~= nil end
+    env.IsInRaid = function() return inRaid end
+    local ok, failure = alice.bus:Publish("cooldown", 1, {channel = "GROUP"})
+    assert(not ok and failure.code == "E_ARGUMENT", "not in a group")
+    inRaid = false
+    assert(alice.bus:Publish("cooldown", 2, {channel = "GROUP"}))
+    assert(world:runUntil(function() return #bob.received == 1 end, 5))
+    eq(bob.received[1].ctx.channel, "PARTY")
+    world:run(2)
+    inRaid = true
+    assert(alice.bus:Publish("cooldown", 3, {channel = "GROUP"}))
+    assert(world:runUntil(function() return #bob.received == 2 end, 5))
+    eq(bob.received[2].ctx.channel, "RAID")
+end)
+
 test("undefined events are refused when sent and ignored when received", function()
     local world, alice, bob = pair()
     local ok, failure = alice.bus:Publish("unknown", 1, GUILD)

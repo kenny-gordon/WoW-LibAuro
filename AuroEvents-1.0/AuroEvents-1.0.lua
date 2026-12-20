@@ -2,7 +2,7 @@
 -- over AuroComm's single-packet lane. Events are declared up front,
 -- coalesced so only the latest value is sent, rate limited both ways, and
 -- decoded with tight limits.
-local MAJOR, MINOR = "AuroEvents-1.0", 1
+local MAJOR, MINOR = "AuroEvents-1.0", 2
 assert(LibStub, MAJOR .. " requires LibStub")
 local Transport = LibStub("AuroComm-1.0", true)
 local Codec = LibStub("AuroCodec-1.0", true)
@@ -64,8 +64,12 @@ local function bounded(value, default, low, high)
     return value
 end
 
+-- "GROUP" needs an AuroComm with GroupChannel (MINOR 3+), which picks the
+-- group channel when the event is sent.
 local function validRoute(route)
-    return type(route) == "table" and not secret(route.channel) and CHANNEL[route.channel]
+    if type(route) ~= "table" or secret(route.channel) then return false end
+    if route.channel == "GROUP" then return Transport.GroupChannel ~= nil and route.target == nil end
+    return CHANNEL[route.channel]
         and (route.channel == "WHISPER" and plain(route.target, 100) or (route.channel ~= "WHISPER" and route.target == nil))
 end
 
@@ -161,6 +165,9 @@ function Bus:Publish(event, value, route, options)
         or (options.priority ~= nil and not PRIORITY[options.priority])
         or (options.canSend ~= nil and type(options.canSend) ~= "function") then
         return nil, err("E_ARGUMENT", "Event is not defined, or the route or options are invalid.")
+    end
+    if route.channel == "GROUP" and not Transport:GroupChannel() then
+        return nil, err("E_ARGUMENT", "Not in a group.")
     end
     local payload, failure = Codec:Serialize(value, {maxDepth = def.maxDepth})
     if not payload then return nil, failure end

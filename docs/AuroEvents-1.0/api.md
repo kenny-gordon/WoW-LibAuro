@@ -71,7 +71,7 @@ Serializes `value` and queues it for sending.
 |---|---|---|
 | `event` | string | A defined event |
 | `value` | any serializable value | See [AuroCodec's supported values](../AuroCodec-1.0/serialization-format.md) |
-| `route` | table | `{channel = "WHISPER", target = "Name-Realm"}`, or `{channel = "GUILD"}`, `"OFFICER"`, `"PARTY"`, `"RAID"` or `"INSTANCE_CHAT"` |
+| `route` | table | `{channel = "WHISPER", target = "Name-Realm"}`, or `{channel = "GUILD"}`, `"OFFICER"`, `"PARTY"`, `"RAID"`, `"INSTANCE_CHAT"` or `"GROUP"` (the group you are in when the value is sent; `E_ARGUMENT` outside a group) |
 | `options` | table or nil | See below |
 
 | Option | Type | Description |
