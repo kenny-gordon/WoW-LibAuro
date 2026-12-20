@@ -1,5 +1,8 @@
 # LibAuro
 
+[![Latest release](https://img.shields.io/github/v/release/kenny-gordon/WoW-LibAuro)](https://github.com/kenny-gordon/WoW-LibAuro/releases/latest)
+[![Tests](https://github.com/kenny-gordon/WoW-LibAuro/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kenny-gordon/WoW-LibAuro/actions/workflows/tests.yml)
+
 LibAuro is an independent, redistributable set of World of Warcraft addon libraries for every currently playable official client: Retail (Midnight), WoW: Forever, Classic Era, Burning Crusade Anniversary, Mists Classic and Wrath: Titan Reforged. Embed only the libraries you need, or install the package as a standalone addon.
 
 | Library | What it does | Needs |
