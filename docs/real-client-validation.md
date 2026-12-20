@@ -24,6 +24,8 @@ in game. Complete and record these checks on real clients. None has been done ye
   characters in each corresponding chat context. `OFFICER` requires an
   officer-rank sender; `INSTANCE_CHAT` requires an instance group.
 - [ ] Verify non-whisper routes reject a target and whispers require one.
+- [ ] Send with `{channel = "GROUP"}` in a party, a raid and a dungeon-finder
+  group; confirm it arrives as `PARTY`, `RAID` and `INSTANCE_CHAT`.
 - [ ] Send a multi-packet transfer and a larger transfer; verify ordering,
   reassembly, progress callbacks and completion on both clients.
 - [ ] Publish a small AuroEvents value over `OFFICER` and `INSTANCE_CHAT`;

@@ -58,12 +58,24 @@ allow-all, provide `authorize` when incoming peers need to be restricted.
 
 Looks up an endpoint registered by `Register` or `RegisterComm`, then delegates
 to `endpoint:Send`. `distribution` is one of `WHISPER`, `GUILD`, `OFFICER`,
-`PARTY`, `RAID` or `INSTANCE_CHAT`. `target` is required for `WHISPER` and
-must be omitted for the group distributions. The options and callbacks are
+`PARTY`, `RAID`, `INSTANCE_CHAT` or `GROUP` (see below). `target` is required
+for `WHISPER` and must be omitted for the others. The options and callbacks are
 the same as `endpoint:Send`, including its required `onComplete`.
 
 **Returns** a request ID, or `nil, failure`. Returns `E_NOT_FOUND` when the
 prefix has no open endpoint.
+
+---
+
+## AuroComm:GroupChannel()
+
+Returns the group channel to use now: `"INSTANCE_CHAT"` in an instance group
+(dungeon finder, battleground), else `"RAID"`, else `"PARTY"`, or `nil` when
+the player isn't in a group.
+
+A route of `{channel = "GROUP"}` (or the `GROUP` distribution) uses this when
+the message is sent. Outside a group, `Send` and `CheckVersions` return
+`E_ARGUMENT` with the message "Not in a group."
 
 ---
 
@@ -75,7 +87,7 @@ Queues a message.
 |---|---|---|
 | `messageType` | string | 1-16 letters, digits or underscores. Delivered as `message.type`. |
 | `payload` | string | Any bytes, up to the endpoint's `maxMessageBytes`. |
-| `route` | table | `{channel = "WHISPER", target = "Name-Realm"}`, or `{channel = "GUILD"}`, `"OFFICER"`, `"PARTY"`, `"RAID"` or `"INSTANCE_CHAT"` without a target. |
+| `route` | table | `{channel = "WHISPER", target = "Name-Realm"}`, or `{channel = "GUILD"}`, `"OFFICER"`, `"PARTY"`, `"RAID"`, `"INSTANCE_CHAT"` or `"GROUP"` without a target. `GROUP` sends to the group you are in now; see `GroupChannel`. |
 | `options` | table | See below. |
 
 | Option | Type | Default | Description |

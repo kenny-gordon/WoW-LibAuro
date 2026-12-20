@@ -1,5 +1,5 @@
 -- AuroComm-1.0: defensive multipart addon-message transport.
-local MAJOR, MINOR = "AuroComm-1.0", 2
+local MAJOR, MINOR = "AuroComm-1.0", 3
 assert(LibStub, MAJOR .. " requires LibStub")
 local Throttle = LibStub("AuroThrottle-1.0", true)
 assert(Throttle, MAJOR .. " requires AuroThrottle-1.0")
@@ -613,7 +613,7 @@ function lib:SendCommMessage(prefix, messageType, payload, distribution, target,
     if secret(prefix, messageType, payload, distribution, target) then
         return nil, err("E_ARGUMENT", "Invalid prefix, message, or distribution.")
     end
-    if not plain(prefix, 16) or not prefix:match("^[%w_]+$") or not CHANNEL[distribution] then
+    if not plain(prefix, 16) or not prefix:match("^[%w_]+$") or not (CHANNEL[distribution] or distribution == "GROUP") then
         return nil, err("E_ARGUMENT", "Invalid prefix or distribution.")
     end
     local endpoint = endpoints[prefix]
@@ -621,9 +621,38 @@ function lib:SendCommMessage(prefix, messageType, payload, distribution, target,
     return endpoint:Send(messageType, payload, {channel = distribution, target = target}, options)
 end
 
+-- The group channel the player can use now: INSTANCE_CHAT in an instance
+-- group (dungeon finder, battlegrounds), else RAID, else PARTY; nil when not
+-- in a group. Older clients lack IsInGroup/IsInRaid and use member counts.
+function lib:GroupChannel()
+    local instance = LE_PARTY_CATEGORY_INSTANCE
+    if instance and IsInGroup and IsInGroup(instance) then return "INSTANCE_CHAT" end
+    if IsInRaid then
+        if IsInRaid() then return "RAID" end
+    elseif GetNumRaidMembers and GetNumRaidMembers() > 0 then
+        return "RAID"
+    end
+    if IsInGroup then
+        if IsInGroup() then return "PARTY" end
+    elseif GetNumPartyMembers and GetNumPartyMembers() > 0 then
+        return "PARTY"
+    end
+    return nil
+end
+
 local function validRoute(route)
     return type(route) == "table" and CHANNEL[route.channel]
         and (route.channel == "WHISPER" and plain(route.target, 100) or (route.channel ~= "WHISPER" and route.target == nil))
+end
+
+-- Turns {channel = "GROUP"} into the group channel to use now. Any other
+-- route is returned unchanged, for validRoute to check.
+local function resolveRoute(route)
+    if type(route) ~= "table" or route.channel ~= "GROUP" then return route end
+    if route.target ~= nil then return nil end
+    local channel = lib:GroupChannel()
+    if not channel then return nil, err("E_ARGUMENT", "Not in a group.") end
+    return {channel = channel}
 end
 
 local function validDeadline(deadline)
@@ -648,6 +677,9 @@ function Endpoint:Send(messageType, payload, route, options)
         or (type(options) == "table" and secret(options.priority, options.deadline, options.receipt, options.single)) then
         return nil, err("E_ARGUMENT", "Invalid message, route, or options.")
     end
+    local resolved, notInGroup = resolveRoute(route)
+    if notInGroup then return nil, notInGroup end
+    route = resolved
     if not plain(messageType, 16) or not messageType:match("^[%w_]+$")
         or type(payload) ~= "string" or not validRoute(route) or type(options) ~= "table"
         or (options.receipt and route.channel ~= "WHISPER")
@@ -706,6 +738,9 @@ function Endpoint:CheckVersions(route, options)
         or (type(options) == "table" and secret(options.deadline)) then
         return nil, err("E_ARGUMENT", "Invalid version query or version service is disabled.")
     end
+    local resolved, notInGroup = resolveRoute(route)
+    if notInGroup then return nil, notInGroup end
+    route = resolved
     if not self.version or not validRoute(route) or type(options) ~= "table"
         or type(options.onComplete) ~= "function"
         or (options.canSend ~= nil and type(options.canSend) ~= "function")

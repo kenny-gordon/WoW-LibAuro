@@ -72,6 +72,46 @@ test("OFFICER and INSTANCE_CHAT routes send and receive", function()
     end
 end)
 
+test("GROUP picks INSTANCE_CHAT, RAID or PARTY, and fails outside a group", function()
+    local world, alice, bob = pair()
+    local env = alice.client.env
+    local function group(instance, raid, party)
+        env.LE_PARTY_CATEGORY_INSTANCE = 2
+        env.IsInGroup = function(category) if category == 2 then return instance end return party or raid end
+        env.IsInRaid = function() return raid end
+    end
+    group(false, false, false)
+    eq(alice.comm:GroupChannel(), nil)
+    local ok, failure = alice.endpoint:Send("g", "x", {channel = "GROUP"}, {onComplete = noop})
+    assert(not ok and failure.code == "E_ARGUMENT", "not in a group")
+    ok, failure = alice.endpoint:Send("g", "x", {channel = "GROUP", target = "Bob"}, {onComplete = noop})
+    assert(not ok and failure.code == "E_ARGUMENT", "GROUP takes no target")
+    for _, case in ipairs({{false, false, true, "PARTY"}, {false, true, true, "RAID"}, {true, true, true, "INSTANCE_CHAT"}}) do
+        group(case[1], case[2], case[3])
+        eq(alice.comm:GroupChannel(), case[4])
+        local before = #bob.messages
+        assert(alice.endpoint:Send("g", case[4], {channel = "GROUP"}, {onComplete = noop}))
+        assert(world:runUntil(function() return #bob.messages == before + 1 end, 5))
+        eq(bob.messages[#bob.messages].ctx.channel, case[4])
+    end
+    assert(alice.comm:SendCommMessage("Test", "g", "compat", "GROUP", nil, {onComplete = noop}))
+    group(false, false, false)
+    ok, failure = alice.comm:SendCommMessage("Test", "g", "x", "GROUP", nil, {onComplete = noop})
+    assert(not ok and failure.code == "E_ARGUMENT")
+end)
+
+test("GROUP uses member counts on clients without IsInGroup", function()
+    local world, alice = pair()
+    local env = alice.client.env
+    env.IsInGroup, env.IsInRaid, env.LE_PARTY_CATEGORY_INSTANCE = nil, nil, nil
+    local raid, party = 0, 0
+    env.GetNumRaidMembers = function() return raid end
+    env.GetNumPartyMembers = function() return party end
+    eq(alice.comm:GroupChannel(), nil)
+    party = 2; eq(alice.comm:GroupChannel(), "PARTY")
+    raid = 10; eq(alice.comm:GroupChannel(), "RAID")
+end)
+
 test("RegisterComm and SendCommMessage use LibAuro callbacks and default authorization", function()
     local world = H.world(root, LIBSTUB)
     local received, failures = {}, {}
