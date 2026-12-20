@@ -14,7 +14,7 @@ The suite is written for Lua 5.1 through 5.4 and has been run on Lua 5.4. It
 loads no other LibAuro library. It prints failing tests and a summary, and
 exits with status 1 on failure.
 
-`tests/AuroCodec-1.0/harness.lua` provides a simulated client with a frame clock for the
+`tests/harness.lua` provides a simulated client with a frame clock for the
 async functions. The native tests install a stand-in for `C_EncodingUtil`
 that checks the wiring, not CBOR itself.
 

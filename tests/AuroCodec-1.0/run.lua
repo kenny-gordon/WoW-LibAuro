@@ -1,6 +1,6 @@
 -- Offline tests for AuroCodec-1.0. Usage (from the LibAuro folder): lua tests/AuroCodec-1.0/run.lua
 local here = (arg and arg[0] or ""):match("^(.-)run%.lua$") or ""
-local H = dofile(here .. "harness.lua")
+local H = dofile(here .. "../harness.lua")
 local root = H.root()
 local suite = H.suite("AuroCodec-1.0")
 local test, eq = suite.test, H.eq

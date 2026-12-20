@@ -18,7 +18,7 @@ before release. The offline suite does not verify behavior in WoW.
 
 ## How it works
 
-`tests/AuroComm-1.0/harness.lua` simulates several WoW clients in one process:
+`tests/harness.lua` simulates several WoW clients in one process:
 
 - **A shared clock and timers,** with frames whose scripts run as the world
   steps forward.

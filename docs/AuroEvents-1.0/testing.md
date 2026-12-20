@@ -17,7 +17,7 @@ prints failing tests and a summary, and exits with status 1 on failure.
 See the [real-client validation checklist](../real-client-validation.md)
 before release. The offline suite does not verify behavior in WoW.
 
-`tests/AuroEvents-1.0/harness.lua` simulates several WoW clients with a shared clock and
+`tests/harness.lua` simulates several WoW clients with a shared clock and
 network; see [AuroComm's testing page](../AuroComm-1.0/testing.md)
 for details. Tests run the real AuroThrottle, AuroComm, AuroCodec and AuroEvents on two
 peers.

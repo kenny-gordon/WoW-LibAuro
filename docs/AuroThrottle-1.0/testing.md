@@ -17,7 +17,7 @@ failed.
 
 ## How it works
 
-`tests/AuroThrottle-1.0/harness.lua` simulates a WoW client offline:
+`tests/harness.lua` simulates a WoW client offline:
 
 - **Clock and timers.** A controllable clock, with `GetTime`, `C_Timer.After`
   and frames whose `OnUpdate` and `OnEvent` scripts run as the world steps

@@ -1,3 +1,7 @@
+0.2.0-dev (unreleased)
+- The four messaging test suites share one mock client, tests/harness.lua,
+  instead of four identical copies.
+
 0.1.0 (2026-12-20)
 
 Unreleased
