@@ -1,7 +1,7 @@
 -- Offline tests for AuroComm-1.0. Usage (from the LibAuro folder): lua tests/AuroComm-1.0/run.lua
 -- Needs the sibling AuroThrottle-1.0 folder.
 local here = (arg and arg[0] or ""):match("^(.-)run%.lua$") or ""
-local H = dofile(here .. "harness.lua")
+local H = dofile(here .. "../harness.lua")
 local root = H.root()
 local suite = H.suite("AuroComm-1.0")
 local test, eq = suite.test, H.eq
