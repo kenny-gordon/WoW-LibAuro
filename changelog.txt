@@ -4,5 +4,7 @@ Unreleased
 - First version of the framework, with five libraries:
   AuroThrottle-1.0, AuroComm-1.0, AuroCodec-1.0, AuroEvents-1.0 and AuroClient-1.0.
 - Renamed from Bullz to LibAuro, matching the copy AuroUI embeds.
+- This repository is LibAuro's home; AuroUI embeds a pinned commit of it.
+  Pushing a tag vX.Y.Z publishes a release zip.
 - AuroComm-1.0 (MINOR 2): Register fails with E_UNAVAILABLE unless the client
   confirms the prefix registration.
