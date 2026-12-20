@@ -1,8 +1,8 @@
 # LibAuro documentation
 
 Each library has its own folder of guides. Start with the library's index page.
-Before release, use the [real-client validation checklist](real-client-validation.md);
-the offline test harnesses do not verify behavior in WoW.
+[Testing](testing.md) covers the offline tests for all libraries. They don't
+verify behavior in WoW; the [real-client validation checklist](real-client-validation.md) does.
 
 | Library | Start here | Use it for |
 | --- | --- | --- |

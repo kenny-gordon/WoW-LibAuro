@@ -22,7 +22,7 @@ if not BC.Supports("Aura.ForEach") then
 end
 ```
 
-The full list of names is in the [API reference](api.md#ccsupportsname).
+The full list of names is in the [API reference](api.md#bcsupportsname).
 
 ## What's left out, and why
 

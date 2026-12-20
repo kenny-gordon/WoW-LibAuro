@@ -1,6 +1,11 @@
 0.2.0-dev (unreleased)
 - The four messaging test suites share one mock client, tests/harness.lua,
   instead of four identical copies.
+- One testing page (docs/testing.md) replaces the five per-library pages, and
+  library pages no longer repeat the client list.
+- tests/docs.lua checks links, headings, quoted paths, that every page is
+  linked, and that the README's clients match LibAuro.toc. run_all runs it.
+  It found one broken link (AuroClient design page), now fixed.
 
 0.1.0 (2026-12-20)
 

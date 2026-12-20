@@ -1,4 +1,4 @@
--- Runs every library's offline tests.
+-- Runs every library's offline tests, then the docs check (tests/docs.lua).
 -- Usage (from the LibAuro folder):  lua tests/run_all.lua
 -- Each tests/<Library>/run.lua must run from the LibAuro folder and exit
 -- non-zero when a test fails.
@@ -38,11 +38,16 @@ for _, name in ipairs(libraries) do
     end
 end
 
+print("== docs")
+local docsCommand = ('"%s" "%s"'):format(lua, root .. "tests/docs.lua")
+if package.config:sub(1, 1) == "\\" then docsCommand = '"' .. docsCommand .. '"' end
+if not succeeded(os.execute(docsCommand)) then failedSuites[#failedSuites + 1] = "docs" end
+
 print("")
 if #missing > 0 then print("No tests found for: " .. table.concat(missing, ", ")) end
 if #failedSuites > 0 then
     print("FAILED: " .. table.concat(failedSuites, ", "))
     os.exit(1)
 end
-print(("All %d suites passed."):format(#libraries - #missing))
+print(("All %d suites and the docs check passed."):format(#libraries - #missing))
 if #missing > 0 then os.exit(1) end
