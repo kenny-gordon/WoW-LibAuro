@@ -5,7 +5,7 @@ three stages, which you can use together or on their own:
 
 1. **Serialize:** Lua values (tables, strings, numbers, booleans) become a
    binary string, and back.
-2. **Compress:** a string is compressed with LZ77, and back.
+2. **Compress:** a string is compressed (LZ77 with Huffman coding, like Deflate), and back.
 3. **Encode:** binary text becomes text that is safe for an addon channel or
    for copy and paste, and back.
 

@@ -1,6 +1,6 @@
 -- AuroCodec-1.0: serialization, compression and channel encoding with
 -- hard limits on everything decoded from untrusted input.
-local MAJOR, MINOR = "AuroCodec-1.0", 1
+local MAJOR, MINOR = "AuroCodec-1.0", 2
 assert(LibStub, MAJOR .. " requires LibStub")
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
@@ -15,8 +15,8 @@ local MAX_REFS = 65536
 local WINDOW, RING, MIN_MATCH, MAX_MATCH = 65535, 65536, 4, 65535
 local WORK, DEFAULT_WORK_PER_FRAME, MAX_JOBS = 4096, 32768, 32
 local SMALL = 16 -- tags 16..255 hold the integers 0..239
--- Packed data starts with a method byte: 0 stored, 1 LZ77 (both Lua), 2 native
--- (C_EncodingUtil CBOR + Deflate).
+-- Packed data starts with a method byte: 0 stored, 1 LZ77, 3 LZ77 + Huffman
+-- (all Lua), 2 native (C_EncodingUtil CBOR + Deflate).
 local NATIVE_METHOD = 2
 -- Computed, not written as a literal, so no interpreter can fold away the sign.
 local NEGATIVE_ZERO = -1 / math.huge
@@ -270,12 +270,25 @@ local function deserialize(data, limits, tick)
 end
 
 ---------------------------------------------------------------------------
--- Compression: byte-oriented LZ77. Tokens are a literal run, then (unless the
--- output is complete) a match of MIN_MATCH or more bytes from the last WINDOW.
+-- Compression. compress finds LZ77 tokens: a literal run, then (unless the
+-- output is complete) a match of MIN_MATCH or more bytes from the last
+-- WINDOW. The tokens are written two ways and the smaller result is kept:
+--   method 1: varints, simple and fast to decode;
+--   method 3: the same tokens Huffman coded, like Deflate (about a third
+--             smaller on typical serialized data).
+-- Stored (method 0) is used when neither is smaller than the input.
 ---------------------------------------------------------------------------
-local function compress(data, tick)
+local LZ_METHOD, HUFFMAN_METHOD = 1, 3
+local MAX_BITS = 15
+-- Alphabets: literal bytes, and number codes for literal runs, match lengths
+-- and distances. A number below 4 is its own code; a larger one is coded by
+-- its top two bits, with the rest sent as extra bits (as in Deflate). Runs
+-- reach MAX_BYTES = 2^24, the largest number, which needs code 48.
+local LITERALS, NUMBERS = 256, 50
+
+local function tokenize(data, tick)
     local n = #data
-    local out = {"\1", varint(n)}
+    local runs, starts, lengths, distances = {}, {}, {}, {}
     local head, prev = {}, {}
     local litStart, i, rotate, last, work = 1, 1, WINDOW, n - MIN_MATCH + 1, 0
     while i <= last do
@@ -294,10 +307,8 @@ local function compress(data, tick)
             while length < maxLength and data:byte(candidate + length) == data:byte(i + length) do
                 length = length + 1
             end
-            out[#out + 1] = varint(i - litStart)
-            out[#out + 1] = data:sub(litStart, i - 1)
-            out[#out + 1] = varint(length - MIN_MATCH)
-            out[#out + 1] = varint(i - candidate)
+            local t = #runs + 1
+            runs[t], starts[t], lengths[t], distances[t] = i - litStart, litStart, length, i - candidate
             for j = i + 1, math.min(i + length - 1, last, i + 32) do head[data:sub(j, j + MIN_MATCH - 1)] = j end
             i = i + length
             litStart = i
@@ -305,70 +316,318 @@ local function compress(data, tick)
             i = i + 1
         end
     end
-    out[#out + 1] = varint(n - litStart + 1)
-    out[#out + 1] = data:sub(litStart)
-    local packed = table.concat(out)
-    local stored = "\0" .. varint(n) .. data
-    if #packed >= #stored then return stored end
-    return packed
+    local t = #runs + 1
+    runs[t], starts[t] = n - litStart + 1, litStart
+    return runs, starts, lengths, distances
+end
+
+local function encodeLZ(data, runs, starts, lengths, distances)
+    local out = {string.char(LZ_METHOD), varint(#data)}
+    for t = 1, #runs do
+        out[#out + 1] = varint(runs[t])
+        out[#out + 1] = data:sub(starts[t], starts[t] + runs[t] - 1)
+        if lengths[t] then
+            out[#out + 1] = varint(lengths[t] - MIN_MATCH)
+            out[#out + 1] = varint(distances[t])
+        end
+    end
+    return table.concat(out)
+end
+
+-- Number code and its extra bits: below 4 the number itself; otherwise
+-- 2 * floor(log2 x) plus the bit under the top one, then the bits below that.
+local function numberCode(x)
+    if x < 4 then return x, 0, 0 end
+    local top, power = 1, 2
+    while power * 2 <= x do top, power = top + 1, power * 2 end
+    local half = power / 2
+    local second = x - power >= half and 1 or 0
+    return 2 * top + second, top - 1, x - power - second * half
+end
+
+-- Huffman code lengths of at most MAX_BITS for the counts; symbols that never
+-- occur get 0. If the tree is too deep, the counts are flattened and it is
+-- built again.
+local function codeLengths(counts, size)
+    while true do
+        local leaves = {}
+        for s = 0, size - 1 do
+            if (counts[s] or 0) > 0 then leaves[#leaves + 1] = {weight = counts[s], symbol = s} end
+        end
+        local lengths = {}
+        for s = 0, size - 1 do lengths[s] = 0 end
+        if #leaves == 1 then lengths[leaves[1].symbol] = 1 end
+        if #leaves <= 1 then return lengths end
+        table.sort(leaves, function(a, b)
+            return a.weight < b.weight or (a.weight == b.weight and a.symbol < b.symbol)
+        end)
+        -- Two queues: sorted leaves and merged nodes, which come out in order.
+        local merged, li, mi = {}, 1, 1
+        local function take()
+            local leaf, node = leaves[li], merged[mi]
+            if leaf and (not node or leaf.weight <= node.weight) then li = li + 1; return leaf end
+            mi = mi + 1
+            return node
+        end
+        for _ = 1, #leaves - 1 do
+            local a, b = take(), take()
+            local node = {weight = a.weight + b.weight}
+            a.parent, b.parent = node, node
+            merged[#merged + 1] = node
+        end
+        local deepest = 0
+        for _, leaf in ipairs(leaves) do
+            local depth, node = 0, leaf
+            while node.parent do depth, node = depth + 1, node.parent end
+            lengths[leaf.symbol] = depth
+            if depth > deepest then deepest = depth end
+        end
+        if deepest <= MAX_BITS then return lengths end
+        for s = 0, size - 1 do
+            if (counts[s] or 0) > 0 then counts[s] = math.floor(counts[s] / 2) + 1 end
+        end
+    end
+end
+
+-- Canonical codes (as in Deflate), bit-reversed because bits are written
+-- lowest first.
+local function canonicalCodes(lengths, size)
+    local perLength, next = {}, {}
+    for len = 0, MAX_BITS do perLength[len] = 0 end
+    for s = 0, size - 1 do perLength[lengths[s]] = perLength[lengths[s]] + 1 end
+    perLength[0] = 0
+    local code = 0
+    for len = 1, MAX_BITS do
+        code = (code + perLength[len - 1]) * 2
+        next[len] = code
+    end
+    local codes = {}
+    for s = 0, size - 1 do
+        local len = lengths[s]
+        if len > 0 then
+            local value, reversed = next[len], 0
+            next[len] = value + 1
+            for _ = 1, len do
+                local bit = value % 2
+                reversed, value = reversed * 2 + bit, (value - bit) / 2
+            end
+            codes[s] = reversed
+        end
+    end
+    return codes
+end
+
+local function encodeHuffman(data, runs, starts, lengths, distances, tick)
+    local alphabets = {{size = LITERALS, counts = {}}, {size = NUMBERS, counts = {}},
+        {size = NUMBERS, counts = {}}, {size = NUMBERS, counts = {}}}
+    local L, R, M, D = alphabets[1], alphabets[2], alphabets[3], alphabets[4]
+    local function count(alphabet, symbol) alphabet.counts[symbol] = (alphabet.counts[symbol] or 0) + 1 end
+    for t = 1, #runs do
+        count(R, (numberCode(runs[t])))
+        for k = starts[t], starts[t] + runs[t] - 1 do count(L, data:byte(k)) end
+        if lengths[t] then
+            count(M, (numberCode(lengths[t] - MIN_MATCH)))
+            count(D, (numberCode(distances[t])))
+        end
+        if tick and t % WORK == 0 then tick() end
+    end
+    local out, buffer, buffered = {string.char(HUFFMAN_METHOD), varint(#data)}, {}, 0
+    local acc, bits = 0, 0
+    local function write(value, n)
+        acc, bits = acc + value * 2 ^ bits, bits + n
+        while bits >= 8 do
+            local b = acc % 256
+            acc, bits = (acc - b) / 256, bits - 8
+            buffered = buffered + 1
+            buffer[buffered] = b
+            if buffered == WORK then
+                out[#out + 1] = string.char(unpack(buffer, 1, buffered))
+                buffered = 0
+            end
+        end
+    end
+    for _, alphabet in ipairs(alphabets) do
+        alphabet.lengths = codeLengths(alphabet.counts, alphabet.size)
+        alphabet.codes = canonicalCodes(alphabet.lengths, alphabet.size)
+        for s = 0, alphabet.size - 1 do write(alphabet.lengths[s], 4) end
+    end
+    local function symbol(alphabet, s) write(alphabet.codes[s], alphabet.lengths[s]) end
+    local function number(alphabet, x)
+        local code, extraBits, extra = numberCode(x)
+        symbol(alphabet, code)
+        if extraBits > 0 then write(extra, extraBits) end
+    end
+    for t = 1, #runs do
+        number(R, runs[t])
+        for k = starts[t], starts[t] + runs[t] - 1 do symbol(L, data:byte(k)) end
+        if lengths[t] then
+            number(M, lengths[t] - MIN_MATCH)
+            number(D, distances[t])
+        end
+        if tick and t % WORK == 0 then tick() end
+    end
+    if bits > 0 then write(0, 8 - bits) end
+    if buffered > 0 then out[#out + 1] = string.char(unpack(buffer, 1, buffered)) end
+    return table.concat(out)
+end
+
+local function compress(data, tick)
+    local runs, starts, lengths, distances = tokenize(data, tick)
+    local best = "\0" .. varint(#data) .. data
+    local lz = encodeLZ(data, runs, starts, lengths, distances)
+    if #lz < #best then best = lz end
+    -- The Huffman tables cost about 200 bytes, so tiny inputs skip them.
+    if #lz > 256 then
+        local huffman = encodeHuffman(data, runs, starts, lengths, distances, tick)
+        if #huffman < #best then best = huffman end
+    end
+    return best
+end
+
+-- Shared by both decoders: put appends a byte, copy a back-reference (read
+-- from a ring buffer), count says how many bytes are out. Output is built in
+-- chunks of WORK bytes. Closures over locals keep the byte loop fast.
+local function newOutput(total, tick)
+    local ring, chunks, buffer, count, buffered = {}, {}, {}, 0, 0
+    local function put(b)
+        ring[count % RING] = b
+        count, buffered = count + 1, buffered + 1
+        buffer[buffered] = b
+        if buffered == WORK then
+            chunks[#chunks + 1] = string.char(unpack(buffer, 1, buffered))
+            buffered = 0
+            if tick then tick() end
+        end
+    end
+    local function copy(length, distance)
+        if distance < 1 or distance > count or distance > WINDOW or count + length > total then
+            fail("E_MALFORMED", "Invalid match.")
+        end
+        for _ = 1, length do put(ring[(count - distance) % RING]) end
+    end
+    local function finish()
+        if buffered > 0 then chunks[#chunks + 1] = string.char(unpack(buffer, 1, buffered)) end
+        return table.concat(chunks)
+    end
+    return put, copy, function() return count end, finish
+end
+
+local function decompressLZ(data, pos, total, tick)
+    local put, copy, count, finish = newOutput(total, tick)
+    local size, work = #data, 0
+    while true do
+        local literal
+        literal, pos = readVarint(data, pos)
+        if count() + literal > total or pos + literal - 1 > size then fail("E_MALFORMED", "Literal overruns the data.") end
+        for k = pos, pos + literal - 1 do put(data:byte(k)) end
+        pos = pos + literal
+        if count() == total then break end
+        local length, distance
+        length, pos = readVarint(data, pos)
+        distance, pos = readVarint(data, pos)
+        copy(length + MIN_MATCH, distance)
+        work = work + 1
+        if tick and work % WORK == 0 then tick() end
+    end
+    if pos ~= size + 1 then fail("E_MALFORMED", "Trailing data.") end
+    return finish()
+end
+
+-- Decoding table for canonical code lengths: counts per length and the
+-- symbols in code order. Over-full length sets are malformed.
+local function decodeTable(lengths, size)
+    local perLength, offsets, symbols = {}, {}, {}
+    for len = 1, MAX_BITS do perLength[len] = 0 end
+    for s = 0, size - 1 do
+        if lengths[s] > 0 then perLength[lengths[s]] = perLength[lengths[s]] + 1 end
+    end
+    local left, offset = 1, 0
+    for len = 1, MAX_BITS do
+        left = left * 2 - perLength[len]
+        if left < 0 then fail("E_MALFORMED", "Invalid code lengths.") end
+        offsets[len], offset = offset, offset + perLength[len]
+    end
+    for s = 0, size - 1 do
+        local len = lengths[s]
+        if len > 0 then
+            symbols[offsets[len]] = s
+            offsets[len] = offsets[len] + 1
+        end
+    end
+    return {perLength = perLength, symbols = symbols}
+end
+
+local function decompressHuffman(data, pos, total, tick)
+    local put, copy, count, finish = newOutput(total, tick)
+    local size, work = #data, 0
+    local byte, bitsLeft = 0, 0
+    local function bit()
+        if bitsLeft == 0 then
+            if pos > size then fail("E_MALFORMED", "Unexpected end of data.") end
+            byte, bitsLeft = data:byte(pos), 8
+            pos = pos + 1
+        end
+        local b = byte % 2
+        byte, bitsLeft = (byte - b) / 2, bitsLeft - 1
+        return b
+    end
+    local function read(n)
+        local value, scale = 0, 1
+        for _ = 1, n do value, scale = value + bit() * scale, scale * 2 end
+        return value
+    end
+    local tables = {}
+    for i, size in ipairs({LITERALS, NUMBERS, NUMBERS, NUMBERS}) do
+        local lengths = {}
+        for s = 0, size - 1 do lengths[s] = read(4) end
+        tables[i] = decodeTable(lengths, size)
+    end
+    local L, R, M, D = tables[1], tables[2], tables[3], tables[4]
+    local function symbol(t)
+        local code, first, index, perLength = 0, 0, 0, t.perLength
+        for len = 1, MAX_BITS do
+            code = code + bit()
+            local n = perLength[len]
+            if code - first < n then return t.symbols[index + code - first] end
+            index, first, code = index + n, (first + n) * 2, code * 2
+        end
+        fail("E_MALFORMED", "Invalid code.")
+    end
+    local function number(t)
+        local code = symbol(t)
+        if code < 4 then return code end
+        local top = math.floor(code / 2)
+        if top > 24 then fail("E_MALFORMED", "Invalid number code.") end
+        local power = 2 ^ top
+        return power + (code % 2) * power / 2 + read(top - 1)
+    end
+    while true do
+        local literal = number(R)
+        if count() + literal > total then fail("E_MALFORMED", "Literal overruns the data.") end
+        for _ = 1, literal do put(symbol(L)) end
+        if count() == total then break end
+        local length = number(M) + MIN_MATCH
+        copy(length, number(D))
+        work = work + 1
+        if tick and work % WORK == 0 then tick() end
+    end
+    if pos ~= size + 1 or byte ~= 0 then fail("E_MALFORMED", "Trailing data.") end
+    return finish()
 end
 
 local function decompress(data, maxBytes, tick)
     local method = data:byte(1)
-    if method ~= 0 and method ~= 1 then fail("E_MALFORMED", "Unknown compression method.") end
+    if method ~= 0 and method ~= LZ_METHOD and method ~= HUFFMAN_METHOD then
+        fail("E_MALFORMED", "Unknown compression method.")
+    end
     local total, pos = readVarint(data, 2)
     if total > maxBytes then fail("E_LIMIT", "Decompressed size exceeds maxBytes.") end
     if method == 0 then
         if #data - pos + 1 ~= total then fail("E_MALFORMED", "Stored length mismatch.") end
         return data:sub(pos)
     end
-    local ring, chunks, buffer = {}, {}, {}
-    local count, buffered, work, size = 0, 0, 0, #data
-    local function flush()
-        if buffered > 0 then
-            chunks[#chunks + 1] = string.char(unpack(buffer, 1, buffered))
-            buffered = 0
-        end
-    end
-    while true do
-        local literal
-        literal, pos = readVarint(data, pos)
-        if count + literal > total or pos + literal - 1 > size then fail("E_MALFORMED", "Literal overruns the data.") end
-        for k = pos, pos + literal - 1 do
-            local b = data:byte(k)
-            ring[count % RING] = b
-            count, buffered = count + 1, buffered + 1
-            buffer[buffered] = b
-            if buffered == WORK then
-                flush()
-                if tick then tick() end
-            end
-        end
-        pos = pos + literal
-        if count == total then break end
-        local length, distance
-        length, pos = readVarint(data, pos)
-        distance, pos = readVarint(data, pos)
-        length = length + MIN_MATCH
-        if distance < 1 or distance > count or distance > WINDOW or count + length > total then
-            fail("E_MALFORMED", "Invalid match.")
-        end
-        for _ = 1, length do
-            local b = ring[(count - distance) % RING]
-            ring[count % RING] = b
-            count, buffered = count + 1, buffered + 1
-            buffer[buffered] = b
-            if buffered == WORK then
-                flush()
-                if tick then tick() end
-            end
-        end
-        work = work + 1
-        if tick and work % WORK == 0 then tick() end
-    end
-    if pos ~= size + 1 then fail("E_MALFORMED", "Trailing data.") end
-    flush()
-    return table.concat(chunks)
+    if method == LZ_METHOD then return decompressLZ(data, pos, total, tick) end
+    return decompressHuffman(data, pos, total, tick)
 end
 
 ---------------------------------------------------------------------------

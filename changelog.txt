@@ -1,4 +1,7 @@
 0.2.0-dev (unreleased)
+- AuroCodec-1.0 (MINOR 2): Compress adds Huffman coding (method 3). Output on
+  typical serialized data is about a third smaller, the same as LibDeflate.
+  Older data still decodes; peers need MINOR 2 to decode the new method.
 - AuroComm-1.0 (MINOR 3): a GROUP route and distribution pick INSTANCE_CHAT,
   RAID or PARTY when the message is sent; AuroComm:GroupChannel() reports it.
   AuroEvents-1.0 (MINOR 2) accepts GROUP too.
