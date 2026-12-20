@@ -1,0 +1,45 @@
+# Pushing a tag vX.Y.Z publishes a LibAuro release: the tests must pass on
+# Lua 5.1 and 5.4, then LibAuro-X.Y.Z.zip is built from the tagged commit.
+# The zip holds one LibAuro folder with the TOC (its version set to X.Y.Z),
+# LICENSE.txt, LibStub and the libraries; tests and docs stay out, as in
+# .pkgmeta.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lua: ["5.1.5", "5.4"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: ${{ matrix.lua }}
+      - name: Run every library's tests
+        run: lua tests/run_all.lua
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out/LibAuro
+          libs=$(git ls-tree -d --name-only HEAD | grep -E '^Auro[A-Za-z]+-[0-9]+\.[0-9]+$')
+          git archive HEAD LICENSE.txt LibAuro.toc LibStub $libs | tar -x -C out/LibAuro
+          sed -i "s/@project-version@/$version/" out/LibAuro/LibAuro.toc
+          (cd out && zip -qr "../LibAuro-$version.zip" LibAuro)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "LibAuro-${GITHUB_REF_NAME#v}.zip" --title "LibAuro ${GITHUB_REF_NAME#v}" --generate-notes

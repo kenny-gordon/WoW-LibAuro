@@ -61,6 +61,19 @@ lua tests/run_all.lua
 
 Runs every library's offline test suite against mock clients. Run it from the `LibAuro` folder. Each suite can also run alone with `lua tests/<Library>/run.lua`.
 
+## Releases
+
+This repository is LibAuro's home. Download a packaged copy from
+[Releases](https://github.com/kenny-gordon/WoW-LibAuro/releases): each zip
+holds one `LibAuro` folder with only the code. A release is made by pushing a
+tag `vX.Y.Z`; the Release workflow runs the tests on Lua 5.1 and 5.4 and
+publishes the zip. Changes are listed in [changelog.txt](changelog.txt).
+
+[AuroUI](https://github.com/kenny-gordon/WoW-AuroUI) embeds an unchanged
+copy of one commit from this repository's `main` branch. Change LibAuro here
+first; AuroUI then copies the new commit in, and its CI checks that the copy
+matches.
+
 ## Versioning
 
 Each library has its own LibStub version, so LibStub always uses the newest copy of each library that any addon loaded. Within a major version (`-1.0`), newer copies stay compatible with older ones; a breaking change gets a new name such as `AuroComm-2.0`.
