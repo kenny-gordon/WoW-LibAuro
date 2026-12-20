@@ -21,7 +21,7 @@ without being told.
 |---|---|---|
 | Availability | every client | clients with `C_EncodingUtil` only |
 | Speed | slower | much faster |
-| Size | larger (LZ77 without entropy coding) | smaller (Deflate) |
+| Size | about the same as Deflate on larger data | Deflate |
 | Output limit while decoding | enforced as it decodes | **checked only after** the client has decompressed everything |
 | Spread across frames | yes, with the async functions | no; one call |
 | Format | documented, strict | CBOR as the client implements it |

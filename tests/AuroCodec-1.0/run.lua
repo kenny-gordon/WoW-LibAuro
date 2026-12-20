@@ -231,6 +231,57 @@ test("corrupted compressed data fails cleanly", function()
     end
 end)
 
+-- Roster-like records: the kind of data addons sync, where Huffman coding helps.
+local function records(count)
+    local classes = {"WARRIOR", "MAGE", "PRIEST", "ROGUE", "DRUID", "HUNTER", "WARLOCK", "PALADIN", "SHAMAN"}
+    local list = {}
+    for i = 1, count do
+        list[i] = {name = "Player" .. i .. "-Realm", class = classes[i % 9 + 1], level = 60,
+            gold = (i * 7919) % 99999, items = {(i * 31) % 30000, (i * 17) % 30000}, online = i % 3 == 0}
+    end
+    return list
+end
+
+test("Huffman coding shrinks records and decodes exactly", function()
+    local _, C = setup()
+    local data = assert(C:Serialize(records(400)))
+    local packed = assert(C:Compress(data))
+    eq(packed:byte(1), 3, "Huffman method chosen")
+    assert(#packed < #data * 0.4, ("ratio %d / %d"):format(#packed, #data))
+    eq(assert(C:Decompress(packed, {maxBytes = 1048576})), data)
+    -- A literal run longer than the window, then repeats.
+    local random = {}
+    for i = 1, 70000 do random[i] = string.char(math.random(97, 102)) end
+    local long = table.concat(random) .. data
+    eq(assert(C:Decompress(assert(C:Compress(long)), {maxBytes = 1048576})), long)
+    -- Data from before Huffman coding (method 1) still decodes.
+    eq(assert(C:Decompress("\1" .. varint(8) .. varint(4) .. "abcd" .. varint(0) .. varint(4) .. varint(0))), "abcdabcd")
+end)
+
+test("crafted and corrupted Huffman streams fail cleanly", function()
+    local _, C = setup()
+    local function malformed(data, label)
+        local result, failure = C:Decompress(data)
+        assert(result == nil and failure.code == "E_MALFORMED", label)
+    end
+    malformed("\3" .. varint(10) .. string.rep("\17", 128), "over-full code lengths")
+    malformed("\3" .. varint(10) .. string.rep("\0", 200), "no codes at all")
+    local result, failure = C:Decompress("\3" .. varint(2 ^ 40))
+    assert(not result and failure.code == "E_LIMIT", "size checked first")
+    local packed = assert(C:Compress(assert(C:Serialize(records(200)))))
+    eq(packed:byte(1), 3)
+    malformed(packed .. "x", "trailing data")
+    for length = 0, #packed - 1, 97 do
+        assert(not C:Decompress(packed:sub(1, length)), "truncation at " .. length)
+    end
+    for _ = 1, 2000 do
+        local position = math.random(1, #packed)
+        local mutated = packed:sub(1, position - 1) .. string.char(math.random(0, 255)) .. packed:sub(position + 1)
+        local value, problem = C:Decompress(mutated, {maxBytes = 1048576})
+        assert(type(value) == "string" or (value == nil and problem.code), "never throws")
+    end
+end)
+
 test("channel encoding is lossless and strict", function()
     local _, C = setup()
     local data = allBytes() .. "\0\1\0\1"
