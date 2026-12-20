@@ -15,7 +15,7 @@ make your addon buffer, hash or report without bound.
 | [Security and limits](security-and-limits.md) | Authorization, receive limits, what the checksum does and does not do |
 | [Wire format](wire-format.md) | The W1 packet format, for interoperability and debugging |
 | [Error codes](errors.md) | Every failure code and what to do about it |
-| [Testing](testing.md) | Running the offline test suite |
+| [Testing](../testing.md) | Running the tests (shared by all libraries) |
 
 It depends on LibStub and
 [AuroThrottle-1.0](../AuroThrottle-1.0/README.md). For
@@ -42,10 +42,7 @@ interoperate with LibEverComm's E2.
 
 ## Supported clients
 
-LibAuro covers every currently playable official client: interfaces 11509,
-16001, 20506, 38002, 50504, 120107 and 120200 (see the [framework
-README](../../README.md#supported-clients) for the client names). None has
-been tested in game yet; the test suites use mock clients.
+The [main README](../../README.md#supported-clients) lists the clients. None has been tested in game yet; the tests use mock clients.
 
 **Wrath: Titan Reforged (38002) is unconfirmed and mock-tested only.** Its API
 set is not known, so the library uses feature detection and is tested against

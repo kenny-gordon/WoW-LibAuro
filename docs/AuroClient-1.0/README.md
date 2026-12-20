@@ -13,7 +13,7 @@ AuroClient-1.0 is part of [LibAuro](../README.md). It is a small LibStub library
 | [Auras](auras.md) | Reading auras the same way on every client, safely |
 | [Addon chat lockdown](chat-lockdown.md) | Detecting when the client blocks addon messages, and what to do about it |
 | [Design and scope](design.md) | The rules the library follows, what it leaves out, and versioning |
-| [Testing](testing.md) | Running the offline test suite and writing new tests |
+| [Testing](../testing.md) | Running the tests (shared by all libraries) |
 
 ## At a glance
 
@@ -49,6 +49,6 @@ end
 
 ## Supported clients
 
-LibAuro covers every currently playable official client: interfaces 11509, 16001, 20506, 38002, 50504, 120107 and 120200 (see the [framework README](../../README.md#supported-clients) for the client names, and [Client detection](client-detection.md#flavors) for how AuroClient classifies each one). None has been tested in game yet; the test suites use mock clients.
+The [main README](../../README.md#supported-clients) lists the clients. None has been tested in game yet; the tests use mock clients. [Client detection](client-detection.md#flavors) explains how AuroClient classifies each one.
 
 **Wrath: Titan Reforged (38002) is unconfirmed and mock-tested only.** Its API set isn't known, so every AuroClient helper decides from the APIs actually present, not from the flavor. The tests use a mixed mock set: the modern aura API, the older mouse-focus function, no lockdown API and no secret values. On Titan, check `BC.Supports(...)` and `BC.Client.Has(...)` before relying on a helper or on namespaces such as `C_Container`.

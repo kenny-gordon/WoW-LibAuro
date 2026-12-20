@@ -22,7 +22,7 @@ Large values can be processed across several frames.
 | [Compression](compression.md) | The LZ77 format, compression ratios, decompression bombs |
 | [Native fast path](native.md) | Using the client's `C_EncodingUtil` and its trade-offs |
 | [Error codes](errors.md) | Every failure code and what to do about it |
-| [Testing](testing.md) | Running the offline test suite |
+| [Testing](../testing.md) | Running the tests (shared by all libraries) |
 
 AuroCodec depends only on LibStub. It has no frame and uses no time when idle.
 
@@ -39,10 +39,7 @@ AuroCodec depends only on LibStub. It has no frame and uses no time when idle.
 
 ## Supported clients
 
-LibAuro covers every currently playable official client: interfaces 11509,
-16001, 20506, 38002, 50504, 120107 and 120200 (see the [framework
-README](../../README.md#supported-clients) for the client names). None has
-been tested in game yet; the test suites use mock clients.
+The [main README](../../README.md#supported-clients) lists the clients. None has been tested in game yet; the tests use mock clients.
 
 **Wrath: Titan Reforged (38002) is unconfirmed and mock-tested only.** Its API
 set is not known, so the library uses feature detection and is tested against

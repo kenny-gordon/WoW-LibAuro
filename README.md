@@ -59,7 +59,7 @@ Titan Reforged's exact API set isn't confirmed, so every library relies on featu
 lua tests/run_all.lua
 ```
 
-Runs every library's offline test suite against mock clients. Run it from the `LibAuro` folder. Each suite can also run alone with `lua tests/<Library>/run.lua`.
+Runs every library's offline tests against mock clients, then checks the docs. Run it from the `LibAuro` folder. See [docs/testing.md](docs/testing.md) for more.
 
 ## Releases
 

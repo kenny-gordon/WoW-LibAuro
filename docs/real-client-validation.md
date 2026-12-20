@@ -2,7 +2,7 @@
 
 The offline suites use mocked WoW clients. They do not establish that the
 current client APIs, chat routing, lockdown events or delivery behavior work
-in game. Complete and record these checks on real clients before release.
+in game. Complete and record these checks on real clients. None has been done yet.
 
 ## Setup and package
 
