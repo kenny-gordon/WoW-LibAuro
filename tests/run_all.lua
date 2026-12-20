@@ -1,14 +1,14 @@
 -- Runs every library's offline tests.
--- Usage (from the Bullz folder):  lua tests/run_all.lua
--- Each tests/<Library>/run.lua must run from the Bullz folder and exit
+-- Usage (from the LibAuro folder):  lua tests/run_all.lua
+-- Each tests/<Library>/run.lua must run from the LibAuro folder and exit
 -- non-zero when a test fails.
 
 local libraries = {
-    "BullzThrottle-1.0",
-    "BullzComm-1.0",
-    "BullzCodec-1.0",
-    "BullzEvents-1.0",
-    "BullzClient-1.0",
+    "AuroThrottle-1.0",
+    "AuroComm-1.0",
+    "AuroCodec-1.0",
+    "AuroEvents-1.0",
+    "AuroClient-1.0",
 }
 
 -- The interpreter running this script, so every suite uses the same Lua.

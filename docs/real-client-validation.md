@@ -6,10 +6,10 @@ in game. Complete and record these checks on real clients before release.
 
 ## Setup and package
 
-- [ ] Install Bullz standalone and confirm its TOC loads without Lua errors.
+- [ ] Install LibAuro standalone and confirm its TOC loads without Lua errors.
 - [ ] Embed only the libraries required by a small test addon and confirm the
   documented load order works.
-- [ ] Load two addons that embed Bullz and confirm LibStub selects the newest
+- [ ] Load two addons that embed LibAuro and confirm LibStub selects the newest
   library copies without duplicate callbacks or lost queued work.
 - [ ] Package through the documented addon packager; confirm code and LibStub
   are included and docs/tests are excluded as intended.
@@ -26,10 +26,10 @@ in game. Complete and record these checks on real clients before release.
 - [ ] Verify non-whisper routes reject a target and whispers require one.
 - [ ] Send a multi-packet transfer and a larger transfer; verify ordering,
   reassembly, progress callbacks and completion on both clients.
-- [ ] Publish a small BullzEvents value over `OFFICER` and `INSTANCE_CHAT`;
+- [ ] Publish a small AuroEvents value over `OFFICER` and `INSTANCE_CHAT`;
   verify the event value and context arrive once.
 - [ ] Exercise the `RegisterComm` / `SendCommMessage` helpers; verify their
-  Bullz message/context callback shape and optional authorization behavior.
+  LibAuro message/context callback shape and optional authorization behavior.
 - [ ] Confirm a client with no registered endpoint, or an endpoint that denies
   the sender, does not deliver messages to application handlers.
 

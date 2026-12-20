@@ -1,0 +1,15 @@
+## Interface: 11509, 16001, 20506, 38002, 50504, 120107, 120200
+
+## Title: LibAuro
+## Notes: Addon libraries: lockdown-safe addon messaging, serialization, events and cross-client helpers
+## Author: Ken Gordon
+## Version: @project-version@
+## X-Category: Library
+## X-License: MIT
+
+LibStub\LibStub.lua
+AuroThrottle-1.0\AuroThrottle-1.0.xml
+AuroComm-1.0\AuroComm-1.0.xml
+AuroCodec-1.0\AuroCodec-1.0.xml
+AuroEvents-1.0\AuroEvents-1.0.xml
+AuroClient-1.0\AuroClient-1.0.xml
